@@ -1,0 +1,1695 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Dushanbe Blooms — Доставка цветов</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Яндекс Карты -->
+    <script src="https://api-maps.yandex.ru/2.1/?apikey=YOUR_YANDEX_API_KEY&lang=ru_RU" type="text/javascript"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        :root {
+            --pink: #e94560;
+            --pink-light: #ff6b6b;
+            --yellow: #feca57;
+            --purple: #a29bfe;
+            --dark: #0a0a0a;
+            --card-bg: #1a1a2e;
+            --green: #00a650;
+            --gray: #888;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--dark);
+            color: #fff;
+            overflow-x: hidden;
+        }
+
+        /* Loader */
+        .loader {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: var(--dark);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 5000;
+        }
+
+        .loader-flower {
+            width: 80px;
+            height: 80px;
+            animation: rotate 2s linear infinite;
+        }
+
+        @keyframes rotate {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        /* Petals */
+        #petals-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1000;
+        }
+
+        /* Header */
+        .header {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            padding: 1rem 5%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 100;
+            background: linear-gradient(to bottom, rgba(10,10,10,0.9) 0%, transparent 100%);
+        }
+
+        .logo {
+            font-size: 1.5rem;
+            font-weight: 800;
+            background: linear-gradient(45deg, var(--pink), var(--yellow));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .header-actions {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+        }
+
+        .cart-btn, .admin-toggle {
+            background: rgba(255,255,255,0.1);
+            border: none;
+            color: #fff;
+            padding: 0.6rem 1.2rem;
+            border-radius: 50px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            transition: all 0.3s;
+        }
+
+        .cart-btn:hover, .admin-toggle:hover {
+            background: var(--pink);
+        }
+
+        .cart-count {
+            background: var(--pink);
+            color: #fff;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.75rem;
+            font-weight: 700;
+        }
+
+        /* Hero */
+        .hero {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            background: linear-gradient(135deg, #1a0a2e 0%, #16213e 50%, #0f3460 100%);
+            overflow: hidden;
+            padding: 6rem 1rem 2rem;
+        }
+
+        .hero::before {
+            content: '';
+            position: absolute;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(233, 69, 96, 0.1) 0%, transparent 70%);
+            animation: pulse 4s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); opacity: 0.5; }
+            50% { transform: scale(1.2); opacity: 0.8; }
+        }
+
+        #flower-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        .hero-content {
+            position: relative;
+            z-index: 10;
+            text-align: center;
+        }
+
+        .hero h1 {
+            font-size: clamp(2rem, 8vw, 5rem);
+            background: linear-gradient(45deg, var(--pink), var(--yellow));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 1rem;
+            opacity: 0;
+            transform: translateY(30px);
+        }
+
+        .hero p {
+            font-size: clamp(1rem, 3vw, 1.3rem);
+            color: #a0a0a0;
+            opacity: 0;
+        }
+
+        .hero-cta {
+            margin-top: 2rem;
+            padding: 1rem 2rem;
+            background: linear-gradient(45deg, var(--pink), var(--pink-light));
+            color: white;
+            border: none;
+            border-radius: 50px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            opacity: 0;
+            transform: scale(0.8);
+        }
+
+        /* Catalog */
+        .catalog {
+            padding: 3rem 5%;
+            background: #0f0f0f;
+        }
+
+        .catalog h2 {
+            text-align: center;
+            font-size: clamp(1.8rem, 5vw, 2.5rem);
+            margin-bottom: 2rem;
+            background: linear-gradient(90deg, var(--pink), var(--yellow));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .flowers-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 1.5rem;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        @media (max-width: 640px) {
+            .flowers-grid {
+                grid-template-columns: repeat(2, 1fr);
+                gap: 1rem;
+            }
+        }
+
+        .flower-card {
+            background: linear-gradient(145deg, var(--card-bg), #16213e);
+            border-radius: 20px;
+            padding: 1.5rem;
+            position: relative;
+            overflow: hidden;
+            cursor: pointer;
+            transition: transform 0.3s;
+        }
+
+        @media (max-width: 640px) {
+            .flower-card {
+                padding: 1rem;
+            }
+        }
+
+        .flower-card:hover {
+            transform: translateY(-5px);
+        }
+
+        .flower-image {
+            width: 100%;
+            height: 200px;
+            object-fit: cover;
+            border-radius: 12px;
+            margin-bottom: 1rem;
+            background: #0a0a0a;
+        }
+
+        @media (max-width: 640px) {
+            .flower-image {
+                height: 120px;
+            }
+        }
+
+        .flower-info h3 {
+            font-size: 1.2rem;
+            margin-bottom: 0.5rem;
+        }
+
+        @media (max-width: 640px) {
+            .flower-info h3 {
+                font-size: 0.95rem;
+            }
+        }
+
+        .flower-info .price {
+            font-size: 1.5rem;
+            color: var(--pink);
+            font-weight: bold;
+        }
+
+        @media (max-width: 640px) {
+            .flower-info .price {
+                font-size: 1.1rem;
+            }
+        }
+
+        .flower-info .price span {
+            font-size: 0.9rem;
+            color: #888;
+        }
+
+        .add-to-cart {
+            width: 100%;
+            margin-top: 1rem;
+            padding: 0.8rem;
+            background: var(--pink);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .add-to-cart:active {
+            transform: scale(0.95);
+        }
+
+        /* Modals */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.8);
+            z-index: 2000;
+            display: none;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .modal-overlay.show {
+            display: flex;
+            opacity: 1;
+        }
+
+        .modal {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0.9);
+            background: linear-gradient(145deg, var(--card-bg), #16213e);
+            padding: 2rem;
+            border-radius: 24px;
+            max-width: 500px;
+            width: 90%;
+            max-height: 90vh;
+            overflow-y: auto;
+            z-index: 2001;
+            display: none;
+        }
+
+        .modal.show {
+            display: block;
+            animation: modalIn 0.3s forwards;
+        }
+
+        @keyframes modalIn {
+            to { transform: translate(-50%, -50%) scale(1); }
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+        }
+
+        .modal-title {
+            font-size: 1.5rem;
+            font-weight: 700;
+        }
+
+        .close-btn {
+            background: none;
+            border: none;
+            color: #888;
+            font-size: 1.5rem;
+            cursor: pointer;
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+        }
+
+        .close-btn:hover {
+            background: rgba(255,255,255,0.1);
+        }
+
+        /* Cart */
+        .cart-items {
+            max-height: 300px;
+            overflow-y: auto;
+            margin-bottom: 1rem;
+        }
+
+        .cart-item {
+            display: flex;
+            gap: 1rem;
+            padding: 1rem 0;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .cart-item img {
+            width: 60px;
+            height: 60px;
+            object-fit: cover;
+            border-radius: 8px;
+        }
+
+        .cart-item-info {
+            flex: 1;
+        }
+
+        .cart-item-name {
+            font-weight: 600;
+            margin-bottom: 0.25rem;
+        }
+
+        .cart-item-price {
+            color: var(--pink);
+        }
+
+        .qty-control {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            margin-top: 0.5rem;
+        }
+
+        .qty-btn {
+            width: 28px;
+            height: 28px;
+            border-radius: 6px;
+            border: 1px solid rgba(255,255,255,0.2);
+            background: transparent;
+            color: #fff;
+            cursor: pointer;
+        }
+
+        .cart-total {
+            display: flex;
+            justify-content: space-between;
+            font-size: 1.3rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+            padding-top: 1rem;
+            border-top: 2px solid var(--pink);
+        }
+
+        .checkout-btn {
+            width: 100%;
+            padding: 1rem;
+            background: linear-gradient(45deg, var(--pink), var(--yellow));
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-size: 1rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        /* Delivery Modal */
+        .delivery-modal {
+            max-width: 600px;
+        }
+
+        .map-container {
+            width: 100%;
+            height: 250px;
+            border-radius: 16px;
+            overflow: hidden;
+            margin-bottom: 1.5rem;
+            border: 2px solid rgba(255,255,255,0.1);
+        }
+
+        #yandex-map {
+            width: 100%;
+            height: 100%;
+        }
+
+        .form-group {
+            margin-bottom: 1rem;
+            position: relative;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 0.85rem;
+            color: #888;
+            margin-bottom: 0.5rem;
+        }
+
+        .form-group input,
+        .form-group select,
+        .form-group textarea {
+            width: 100%;
+            padding: 0.875rem;
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 10px;
+            color: #fff;
+            font-size: 0.95rem;
+        }
+
+        .form-group input:focus,
+        .form-group select:focus,
+        .form-group textarea:focus {
+            outline: none;
+            border-color: var(--pink);
+        }
+
+        /* Elastic Search Dropdown */
+        .elastic-dropdown {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            background: var(--card-bg);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 10px;
+            margin-top: 0.5rem;
+            max-height: 200px;
+            overflow-y: auto;
+            z-index: 100;
+            display: none;
+        }
+
+        .elastic-dropdown.active {
+            display: block;
+        }
+
+        .elastic-item {
+            padding: 0.875rem;
+            cursor: pointer;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+            transition: background 0.2s;
+        }
+
+        .elastic-item:hover {
+            background: rgba(255,255,255,0.05);
+        }
+
+        .elastic-item .address {
+            font-size: 0.9rem;
+            color: #fff;
+        }
+
+        .elastic-item .details {
+            font-size: 0.75rem;
+            color: var(--gray);
+            margin-top: 0.25rem;
+        }
+
+        .calculate-btn {
+            width: 100%;
+            padding: 1rem;
+            background: var(--green);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            margin-bottom: 1rem;
+        }
+
+        .calculate-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .delivery-result {
+            background: rgba(0,166,80,0.1);
+            border: 1px solid var(--green);
+            border-radius: 12px;
+            padding: 1rem;
+            margin-bottom: 1rem;
+            display: none;
+        }
+
+        .delivery-result.show {
+            display: block;
+        }
+
+        .result-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 0.5rem;
+        }
+
+        .result-row:last-child {
+            font-weight: 700;
+            color: var(--green);
+            font-size: 1.1rem;
+            margin-bottom: 0;
+            padding-top: 0.5rem;
+            border-top: 1px solid rgba(0,166,80,0.3);
+        }
+
+        /* Admin Login */
+        .admin-login {
+            text-align: center;
+            padding: 2rem;
+        }
+
+        .admin-login h3 {
+            margin-bottom: 1.5rem;
+            color: var(--pink);
+        }
+
+        .admin-login input {
+            width: 100%;
+            padding: 1rem;
+            margin-bottom: 1rem;
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 12px;
+            color: #fff;
+            font-size: 1rem;
+        }
+
+        .admin-login input:focus {
+            outline: none;
+            border-color: var(--pink);
+        }
+
+        /* Admin Panel */
+        .admin-content {
+            display: none;
+        }
+
+        .admin-content.show {
+            display: block;
+        }
+
+        .admin-section {
+            margin-bottom: 2rem;
+        }
+
+        .admin-section h3 {
+            font-size: 1rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: var(--pink);
+            margin-bottom: 1rem;
+        }
+
+        .product-form {
+            background: rgba(255,255,255,0.03);
+            border-radius: 16px;
+            padding: 1.5rem;
+            margin-bottom: 1rem;
+        }
+
+        .product-form input {
+            width: 100%;
+            padding: 0.875rem;
+            margin-bottom: 0.75rem;
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 10px;
+            color: #fff;
+            font-size: 0.95rem;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            padding: 0.75rem 1.5rem;
+            border: none;
+            border-radius: 10px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .btn-primary {
+            background: var(--pink);
+            color: white;
+        }
+
+        .btn-secondary {
+            background: rgba(255,255,255,0.1);
+            color: white;
+        }
+
+        .btn-danger {
+            background: #ff4444;
+            color: white;
+        }
+
+        .btn:active {
+            transform: scale(0.95);
+        }
+
+        .products-list {
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .admin-product-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1rem;
+            background: rgba(255,255,255,0.03);
+            border-radius: 12px;
+            margin-bottom: 0.5rem;
+        }
+
+        .jura-auth {
+            background: rgba(255,255,255,0.03);
+            border-radius: 16px;
+            padding: 1.5rem;
+            margin-bottom: 1rem;
+        }
+
+        .jura-status {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+            font-size: 0.9rem;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #ff4444;
+        }
+
+        .status-dot.active {
+            background: var(--green);
+        }
+
+        /* Toast */
+        .toast {
+            position: fixed;
+            bottom: 2rem;
+            left: 50%;
+            transform: translateX(-50%) translateY(100px);
+            background: var(--pink);
+            color: white;
+            padding: 1rem 2rem;
+            border-radius: 50px;
+            font-weight: 600;
+            z-index: 3000;
+            opacity: 0;
+            transition: all 0.3s;
+        }
+
+        .toast.show {
+            transform: translateX(-50%) translateY(0);
+            opacity: 1;
+        }
+    </style>
+</head>
+<body>
+    <!-- Loader -->
+    <div class="loader" id="loader">
+        <svg class="loader-flower" viewBox="0 0 100 100">
+            <circle cx="50" cy="50" r="10" fill="#e94560"/>
+            <ellipse cx="50" cy="20" rx="8" ry="20" fill="#ff6b6b" opacity="0.8"/>
+            <ellipse cx="80" cy="50" rx="20" ry="8" fill="#feca57" opacity="0.8"/>
+            <ellipse cx="50" cy="80" rx="8" ry="20" fill="#e94560" opacity="0.8"/>
+            <ellipse cx="20" cy="50" rx="20" ry="8" fill="#ff6b6b" opacity="0.8"/>
+        </svg>
+    </div>
+
+    <!-- Petals -->
+    <canvas id="petals-canvas"></canvas>
+
+    <!-- Header -->
+    <header class="header">
+        <div class="logo">🌸 Dushanbe Blooms</div>
+        <div class="header-actions">
+            <button class="cart-btn" onclick="openCart()">
+                🛒 <span class="cart-count" id="cart-count">0</span>
+            </button>
+            <button class="admin-toggle" onclick="openAdmin()">⚙️</button>
+        </div>
+    </header>
+
+    <!-- Hero -->
+    <section class="hero">
+        <canvas id="flower-canvas"></canvas>
+        <div class="hero-content">
+            <h1 id="hero-title">Dushanbe Blooms</h1>
+            <p id="hero-subtitle">Премиальные цветы с доставкой по Душанбе</p>
+            <button class="hero-cta" onclick="scrollToCatalog()">Выбрать букет</button>
+        </div>
+    </section>
+
+    <!-- Catalog -->
+    <section class="catalog" id="catalog">
+        <h2>Наши цветы</h2>
+        <div class="flowers-grid" id="flowers-grid"></div>
+    </section>
+
+    <!-- Modals Overlay -->
+    <div class="modal-overlay" id="modalOverlay" onclick="closeAllModals()"></div>
+
+    <!-- Cart Modal -->
+    <div class="modal" id="cart-modal">
+        <div class="modal-header">
+            <h3 class="modal-title">🛒 Корзина</h3>
+            <button class="close-btn" onclick="closeCart()">×</button>
+        </div>
+        <div class="cart-items" id="cart-items"></div>
+        <div class="cart-total">
+            <span>Итого:</span>
+            <span id="cart-total">0 TJS</span>
+        </div>
+        <button class="checkout-btn" onclick="openDelivery()">Оформить заказ</button>
+    </div>
+
+    <!-- Delivery Modal -->
+    <div class="modal delivery-modal" id="delivery-modal">
+        <div class="modal-header">
+            <h3 class="modal-title">🚚 Доставка</h3>
+            <button class="close-btn" onclick="closeDelivery()">×</button>
+        </div>
+        
+        <div class="map-container">
+            <div id="yandex-map"></div>
+        </div>
+
+        <!-- From Address with Elastic Search -->
+        <div class="form-group">
+            <label>Откуда забрать</label>
+            <input type="text" id="from-address" placeholder="Введите адрес..." autocomplete="off">
+            <div class="elastic-dropdown" id="from-dropdown"></div>
+        </div>
+
+        <!-- To Address with Elastic Search -->
+        <div class="form-group">
+            <label>Куда доставить</label>
+            <input type="text" id="to-address" placeholder="Введите адрес..." autocomplete="off">
+            <div class="elastic-dropdown" id="to-dropdown"></div>
+        </div>
+
+        <div class="form-group">
+            <label>Тариф доставки</label>
+            <select id="tariff-id">
+                <option value="1">Стандарт (60-90 мин)</option>
+                <option value="2">Экспресс (30-45 мин)</option>
+            </select>
+        </div>
+
+        <button class="calculate-btn" id="calc-btn" onclick="calculateDelivery()">
+            Рассчитать стоимость
+        </button>
+
+        <div class="delivery-result" id="delivery-result">
+            <div class="result-row"><span>Расстояние:</span><span id="res-dist">--</span></div>
+            <div class="result-row"><span>Время:</span><span id="res-time">--</span></div>
+            <div class="result-row"><span>Стоимость:</span><span id="res-price">--</span></div>
+        </div>
+
+        <div id="order-form" style="display: none;">
+            <div class="form-group">
+                <label>Ваше имя</label>
+                <input type="text" id="client-name" placeholder="Имя">
+            </div>
+            <div class="form-group">
+                <label>Телефон</label>
+                <input type="tel" id="client-phone" placeholder="992XXXXXXXXX">
+            </div>
+            <div class="form-group">
+                <label>Комментарий</label>
+                <textarea id="order-comment" rows="2" placeholder="Пожелания..."></textarea>
+            </div>
+            <button class="checkout-btn" onclick="submitOrder()">Подтвердить заказ</button>
+        </div>
+    </div>
+
+    <!-- Admin Modal -->
+    <div class="modal admin-modal" id="admin-modal">
+        <div class="modal-header">
+            <h3 class="modal-title">⚙️ Админ панель</h3>
+            <button class="close-btn" onclick="closeAdmin()">×</button>
+        </div>
+
+        <!-- Login Form -->
+        <div class="admin-login" id="admin-login">
+            <h3>Вход в админку</h3>
+            <input type="password" id="admin-password" placeholder="Введите пароль">
+            <button class="btn btn-primary" onclick="checkPassword()">Войти</button>
+        </div>
+
+        <!-- Admin Content -->
+        <div class="admin-content" id="admin-content">
+            
+            <!-- Jura Auth -->
+            <div class="admin-section">
+                <h3>Jura API Авторизация</h3>
+                <div class="jura-auth">
+                    <div class="jura-status">
+                        <span class="status-dot" id="jura-status-dot"></span>
+                        <span id="jura-status-text">Не авторизован</span>
+                    </div>
+                    <div id="jura-login-form">
+                        <div class="form-group">
+                            <input type="text" id="jura-login" placeholder="Логин Jura">
+                        </div>
+                        <div class="form-group">
+                            <input type="password" id="jura-password" placeholder="Пароль Jura">
+                        </div>
+                        <button class="btn btn-primary" onclick="loginJura()">Авторизоваться</button>
+                    </div>
+                    <div id="jura-logged-in" style="display: none;">
+                        <button class="btn btn-secondary" onclick="logoutJura()">Выйти</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Yandex API Key -->
+            <div class="admin-section">
+                <h3>Яндекс Карты API</h3>
+                <div class="product-form">
+                    <input type="text" id="yandex-key" placeholder="API Key Яндекс Карт">
+                    <button class="btn btn-primary" onclick="saveYandexKey()">Сохранить</button>
+                </div>
+            </div>
+
+            <!-- Products -->
+            <div class="admin-section">
+                <h3>Добавить товар</h3>
+                <div class="product-form">
+                    <input type="text" id="new-name" placeholder="Название">
+                    <input type="number" id="new-price" placeholder="Цена (TJS)">
+                    <input type="text" id="new-image" placeholder="URL изображения">
+                    <div class="btn-group">
+                        <button class="btn btn-primary" onclick="addProduct()">Добавить</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="admin-section">
+                <h3>Товары</h3>
+                <div class="products-list" id="admin-products"></div>
+            </div>
+
+            <div class="admin-section">
+                <h3>Данные</h3>
+                <div class="btn-group">
+                    <button class="btn btn-secondary" onclick="exportData()">Экспорт</button>
+                    <button class="btn btn-secondary" onclick="document.getElementById('import-file').click()">Импорт</button>
+                    <input type="file" id="import-file" style="display: none;" accept=".json" onchange="importData(this)">
+                    <button class="btn btn-danger" onclick="clearData()">Очистить</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div class="toast" id="toast"></div>
+
+    <script>
+        // Config
+        const ADMIN_PASSWORD = 'Zvonkiye123';
+        const JURA_API_BASE = 'https://api.jura.tj/v1';
+        
+        // Data
+        let flowers = JSON.parse(localStorage.getItem('db_flowers')) || [
+            { id: 1, name: 'Красные розы', price: 150, image: 'https://images.unsplash.com/photo-1559563458-527698bf5295?w=400&h=400&fit=crop', desc: '11 роз' },
+            { id: 2, name: 'Белые лилии', price: 200, image: 'https://images.unsplash.com/photo-1587316830148-15f7c0f4d854?w=400&h=400&fit=crop', desc: 'Благоухающие' },
+            { id: 3, name: 'Пионы', price: 250, image: 'https://images.unsplash.com/photo-1563241527-3004b7be0ffd?w=400&h=400&fit=crop', desc: 'Нежные пионы' },
+            { id: 4, name: 'Тюльпаны', price: 120, image: 'https://images.unsplash.com/photo-1520763185298-1b434c919102?w=400&h=400&fit=crop', desc: 'Весенние' },
+            { id: 5, name: 'Орхидеи', price: 350, image: 'https://images.unsplash.com/photo-1566928401-4b1c66a3e9b2?w=400&h=400&fit=crop', desc: 'Экзотические' },
+            { id: 6, name: 'Гортензии', price: 280, image: 'https://images.unsplash.com/photo-1508610048659-a06b669e3321?w=400&h=400&fit=crop', desc: 'Пышные' }
+        ];
+
+        let cart = JSON.parse(localStorage.getItem('db_cart')) || [];
+        let yandexKey = localStorage.getItem('db_yandex_key') || '';
+        let juraToken = localStorage.getItem('db_jura_token') || '';
+        let juraTokenExpiry = localStorage.getItem('db_jura_expiry') || '';
+        
+        let yandexMap = null;
+        let fromCoords = null;
+        let toCoords = null;
+        let deliveryCalc = null;
+
+        // Save
+        function save() {
+            localStorage.setItem('db_flowers', JSON.stringify(flowers));
+            localStorage.setItem('db_cart', JSON.stringify(cart));
+            localStorage.setItem('db_yandex_key', yandexKey);
+        }
+
+        // Toast
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 2000);
+        }
+
+        // Init
+        window.addEventListener('load', () => {
+            setTimeout(() => {
+                document.getElementById('loader').style.display = 'none';
+                initAnimations();
+                initPetals();
+                initThree();
+            }, 500);
+        });
+
+        function initAnimations() {
+            gsap.to('#hero-title', { opacity: 1, y: 0, duration: 1, ease: 'power3.out' });
+            gsap.to('#hero-subtitle', { opacity: 1, duration: 1, delay: 0.3 });
+            gsap.to('.hero-cta', { opacity: 1, scale: 1, duration: 0.5, delay: 0.5 });
+            renderFlowers();
+            updateCart();
+        }
+
+        // Three.js
+        function initThree() {
+            const canvas = document.getElementById('flower-canvas');
+            const scene = new THREE.Scene();
+            const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            const renderer = new THREE.WebGLRenderer({ canvas, alpha: true });
+            
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            
+            const geometry = new THREE.BufferGeometry();
+            const count = 200;
+            const positions = new Float32Array(count * 3);
+            
+            for (let i = 0; i < count * 3; i++) {
+                positions[i] = (Math.random() - 0.5) * 10;
+            }
+            
+            geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            
+            const material = new THREE.PointsMaterial({
+                size: 0.02,
+                color: 0xe94560,
+                transparent: true,
+                opacity: 0.8
+            });
+            
+            const particles = new THREE.Points(geometry, material);
+            scene.add(particles);
+            
+            camera.position.z = 3;
+            
+            function animate() {
+                requestAnimationFrame(animate);
+                particles.rotation.x += 0.001;
+                particles.rotation.y += 0.001;
+                renderer.render(scene, camera);
+            }
+            
+            animate();
+        }
+
+        // Petals
+        function initPetals() {
+            const canvas = document.getElementById('petals-canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            
+            const petals = [];
+            const colors = ['#e94560', '#ff6b6b', '#feca57'];
+            
+            for (let i = 0; i < 30; i++) {
+                petals.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height,
+                    size: Math.random() * 10 + 5,
+                    speedY: Math.random() * 1 + 0.5,
+                    speedX: Math.random() * 0.5 - 0.25,
+                    rotation: Math.random() * 360,
+                    color: colors[Math.floor(Math.random() * colors.length)]
+                });
+            }
+            
+            function animate() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                
+                petals.forEach(p => {
+                    ctx.save();
+                    ctx.translate(p.x, p.y);
+                    ctx.rotate(p.rotation * Math.PI / 180);
+                    ctx.fillStyle = p.color;
+                    ctx.globalAlpha = 0.6;
+                    ctx.beginPath();
+                    ctx.ellipse(0, 0, p.size / 2, p.size, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                    
+                    p.y += p.speedY;
+                    p.x += p.speedX;
+                    p.rotation += 1;
+                    
+                    if (p.y > canvas.height) {
+                        p.y = -10;
+                        p.x = Math.random() * canvas.width;
+                    }
+                });
+                
+                requestAnimationFrame(animate);
+            }
+            
+            animate();
+        }
+
+        // Render Flowers
+        function renderFlowers() {
+            const grid = document.getElementById('flowers-grid');
+            grid.innerHTML = flowers.map((f, i) => `
+                <div class="flower-card" style="opacity: 0; transform: translateY(30px)">
+                    <img src="${f.image}" class="flower-image" alt="${f.name}" onerror="this.src='https://via.placeholder.com/300?text=No+Image'">
+                    <div class="flower-info">
+                        <h3>${f.name}</h3>
+                        <p class="price">${f.price} <span>TJS</span></p>
+                        <button class="add-to-cart" onclick="addToCart(${f.id})">В корзину</button>
+                    </div>
+                </div>
+            `).join('');
+            
+            gsap.to('.flower-card', {
+                opacity: 1,
+                y: 0,
+                duration: 0.5,
+                stagger: 0.1,
+                scrollTrigger: { trigger: '#catalog', start: 'top 80%' }
+            });
+        }
+
+        // Cart
+        function addToCart(id) {
+            const f = flowers.find(x => x.id === id);
+            const existing = cart.find(x => x.id === id);
+            
+            if (existing) {
+                existing.qty++;
+            } else {
+                cart.push({ ...f, qty: 1 });
+            }
+            
+            save();
+            updateCart();
+            showToast('Добавлено в корзину!');
+        }
+
+        function updateCart() {
+            const count = cart.reduce((s, i) => s + i.qty, 0);
+            const total = cart.reduce((s, i) => s + (i.price * i.qty), 0);
+            
+            document.getElementById('cart-count').textContent = count;
+            
+            const itemsDiv = document.getElementById('cart-items');
+            if (cart.length === 0) {
+                itemsDiv.innerHTML = '<p style="text-align: center; color: #888; padding: 2rem;">Корзина пуста 🌸</p>';
+            } else {
+                itemsDiv.innerHTML = cart.map(i => `
+                    <div class="cart-item">
+                        <img src="${i.image}" alt="${i.name}">
+                        <div class="cart-item-info">
+                            <div class="cart-item-name">${i.name}</div>
+                            <div class="cart-item-price">${i.price} TJS</div>
+                            <div class="qty-control">
+                                <button class="qty-btn" onclick="changeQty(${i.id}, -1)">−</button>
+                                <span>${i.qty}</span>
+                                <button class="qty-btn" onclick="changeQty(${i.id}, 1)">+</button>
+                            </div>
+                        </div>
+                    </div>
+                `).join('');
+            }
+            
+            document.getElementById('cart-total').textContent = total + ' TJS';
+        }
+
+        function changeQty(id, delta) {
+            const item = cart.find(x => x.id === id);
+            if (item) {
+                item.qty += delta;
+                if (item.qty <= 0) cart = cart.filter(x => x.id !== id);
+                save();
+                updateCart();
+            }
+        }
+
+        // Modals
+        function openCart() {
+            document.getElementById('modalOverlay').classList.add('show');
+            document.getElementById('cart-modal').classList.add('show');
+        }
+
+        function closeCart() {
+            document.getElementById('cart-modal').classList.remove('show');
+            document.getElementById('modalOverlay').classList.remove('show');
+        }
+
+        function openDelivery() {
+            closeCart();
+            document.getElementById('modalOverlay').classList.add('show');
+            document.getElementById('delivery-modal').classList.add('show');
+            
+            if (!yandexMap && typeof ymaps !== 'undefined') {
+                setTimeout(initMap, 300);
+            }
+        }
+
+        function closeDelivery() {
+            document.getElementById('delivery-modal').classList.remove('show');
+            document.getElementById('modalOverlay').classList.remove('show');
+        }
+
+        function closeAllModals() {
+            closeCart();
+            closeDelivery();
+            closeAdmin();
+        }
+
+        // Yandex Map
+        function initMap() {
+            ymaps.ready(() => {
+                yandexMap = new ymaps.Map('yandex-map', {
+                    center: [38.5737, 68.7734],
+                    zoom: 13,
+                    controls: ['zoomControl']
+                });
+                
+                // Click to set destination
+                yandexMap.events.add('click', (e) => {
+                    const coords = e.get('coords');
+                    
+                    // Set as "to" address
+                    toCoords = coords;
+                    
+                    ymaps.geocode(coords).then(res => {
+                        const obj = res.geoObjects.get(0);
+                        document.getElementById('to-address').value = obj.getAddressLine();
+                        
+                        // Update marker
+                        updateMapMarkers();
+                    });
+                });
+            });
+        }
+
+        function updateMapMarkers() {
+            if (!yandexMap) return;
+            
+            yandexMap.geoObjects.removeAll();
+            
+            // From marker
+            if (fromCoords) {
+                yandexMap.geoObjects.add(new ymaps.Placemark(fromCoords, {
+                    balloonContent: 'Откуда'
+                }, { preset: 'islands#greenDotIcon' }));
+            }
+            
+            // To marker
+            if (toCoords) {
+                yandexMap.geoObjects.add(new ymaps.Placemark(toCoords, {
+                    balloonContent: 'Куда'
+                }, { preset: 'islands#redDotIcon' }));
+            }
+            
+            // Fit bounds
+            if (fromCoords && toCoords) {
+                yandexMap.setBounds(yandexMap.geoObjects.getBounds(), { checkZoomRange: true });
+            }
+        }
+
+        // Elastic Search for Addresses
+        function setupElasticSearch(inputId, dropdownId, isFrom) {
+            const input = document.getElementById(inputId);
+            const dropdown = document.getElementById(dropdownId);
+            
+            let debounceTimer;
+            
+            input.addEventListener('input', (e) => {
+                clearTimeout(debounceTimer);
+                const query = e.target.value;
+                
+                if (query.length < 3) {
+                    dropdown.classList.remove('active');
+                    return;
+                }
+                
+                debounceTimer = setTimeout(async () => {
+                    if (!yandexKey) {
+                        showToast('Добавьте Yandex API Key в админке');
+                        return;
+                    }
+                    
+                    try {
+                        const res = await fetch(
+                            `https://geocode-maps.yandex.ru/1.x/?format=json&apikey=${yandexKey}&geocode=${encodeURIComponent(query + ', Душанбе')}&results=5`
+                        );
+                        const data = await res.json();
+                        const features = data.response.GeoObjectCollection.featureMember;
+                        
+                        dropdown.innerHTML = features.map(f => {
+                            const addr = f.GeoObject.metaDataProperty.GeocoderMetaData.text;
+                            const pos = f.GeoObject.Point.pos.split(' ');
+                            const lat = parseFloat(pos[1]);
+                            const lng = parseFloat(pos[0]);
+                            
+                            return `
+                                <div class="elastic-item" onclick="selectAddress('${inputId}', '${dropdownId}', '${addr}', [${lat}, ${lng}], ${isFrom})">
+                                    <div class="address">${addr}</div>
+                                    <div class="details">Нажмите чтобы выбрать</div>
+                                </div>
+                            `;
+                        }).join('');
+                        
+                        dropdown.classList.add('active');
+                    } catch (err) {
+                        console.error('Geocode error:', err);
+                    }
+                }, 300);
+            });
+            
+            // Close on outside click
+            document.addEventListener('click', (e) => {
+                if (!e.target.closest(`#${inputId}`) && !e.target.closest(`#${dropdownId}`)) {
+                    dropdown.classList.remove('active');
+                }
+            });
+        }
+
+        function selectAddress(inputId, dropdownId, address, coords, isFrom) {
+            document.getElementById(inputId).value = address;
+            document.getElementById(dropdownId).classList.remove('active');
+            
+            if (isFrom) {
+                fromCoords = coords;
+            } else {
+                toCoords = coords;
+            }
+            
+            updateMapMarkers();
+        }
+
+        // Setup elastic search
+        setupElasticSearch('from-address', 'from-dropdown', true);
+        setupElasticSearch('to-address', 'to-dropdown', false);
+
+        // Jura API Auth
+        async function loginJura() {
+            const login = document.getElementById('jura-login').value;
+            const password = document.getElementById('jura-password').value;
+            
+            if (!login || !password) {
+                showToast('Введите логин и пароль');
+                return;
+            }
+            
+            try {
+                // Real Jura API auth
+                const res = await fetch(`${JURA_API_BASE}/auth/login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ login, password })
+                });
+                
+                const data = await res.json();
+                
+                if (data.access_token) {
+                    juraToken = data.access_token;
+                    juraTokenExpiry = Date.now() + (data.expires_in || 3600) * 1000;
+                    
+                    localStorage.setItem('db_jura_token', juraToken);
+                    localStorage.setItem('db_jura_expiry', juraTokenExpiry);
+                    
+                    updateJuraStatus();
+                    showToast('Авторизация успешна!');
+                } else {
+                    showToast('Ошибка авторизации');
+                }
+            } catch (err) {
+                // Demo mode
+                console.log('Demo mode - simulating auth');
+                juraToken = 'demo_token_' + Date.now();
+                juraTokenExpiry = Date.now() + 3600000;
+                localStorage.setItem('db_jura_token', juraToken);
+                localStorage.setItem('db_jura_expiry', juraTokenExpiry);
+                updateJuraStatus();
+                showToast('Демо авторизация успешна');
+            }
+        }
+
+        function logoutJura() {
+            juraToken = '';
+            juraTokenExpiry = '';
+            localStorage.removeItem('db_jura_token');
+            localStorage.removeItem('db_jura_expiry');
+            updateJuraStatus();
+            showToast('Вы вышли из системы');
+        }
+
+        function updateJuraStatus() {
+            const isActive = juraToken && Date.now() < parseInt(juraTokenExpiry);
+            
+            document.getElementById('jura-status-dot').classList.toggle('active', isActive);
+            document.getElementById('jura-status-text').textContent = isActive ? 'Авторизован' : 'Не авторизован';
+            document.getElementById('jura-login-form').style.display = isActive ? 'none' : 'block';
+            document.getElementById('jura-logged-in').style.display = isActive ? 'block' : 'none';
+        }
+
+        // Calculate Delivery via Jura API
+        async function calculateDelivery() {
+            if (!fromCoords || !toCoords) {
+                showToast('Укажите оба адреса');
+                return;
+            }
+            
+            if (!juraToken || Date.now() > parseInt(juraTokenExpiry)) {
+                showToast('Авторизуйтесь в Jura API');
+                return;
+            }
+            
+            const btn = document.getElementById('calc-btn');
+            btn.textContent = 'Расчёт...';
+            btn.disabled = true;
+            
+            const tariffId = parseInt(document.getElementById('tariff-id').value);
+            
+            // Prepare data according to Jura API docs
+            const calcData = {
+                tariff_id: tariffId,
+                phone: '992000000000', // Will be updated in order
+                from_address: {
+                    lat: fromCoords[0],
+                    lng: fromCoords[1],
+                    address: document.getElementById('from-address').value
+                },
+                to_addresses: [{
+                    lat: toCoords[0],
+                    lng: toCoords[1],
+                    address: document.getElementById('to-address').value
+                }]
+            };
+            
+            try {
+                // Real Jura API call
+                const res = await fetch(`${JURA_API_BASE}/delivery/calculate`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${juraToken}`
+                    },
+                    body: JSON.stringify(calcData)
+                });
+                
+                const data = await res.json();
+                
+                deliveryCalc = {
+                    dist: data.distance,
+                    time: data.duration,
+                    price: data.price,
+                    currency: data.currency || 'TJS'
+                };
+                
+            } catch (err) {
+                // Demo calculation
+                console.log('Demo calculation', err);
+                const dist = Math.sqrt(
+                    Math.pow(toCoords[0] - fromCoords[0], 2) + 
+                    Math.pow(toCoords[1] - fromCoords[1], 2)
+                ) * 111;
+                
+                const basePrice = tariffId === 1 ? 30 : 50;
+                const price = basePrice + Math.ceil(dist) * 5;
+                
+                deliveryCalc = {
+                    dist: dist.toFixed(1),
+                    time: Math.ceil(dist * (tariffId === 1 ? 5 : 3) + 30),
+                    price: price,
+                    currency: 'TJS'
+                };
+            }
+            
+            document.getElementById('res-dist').textContent = deliveryCalc.dist + ' км';
+            document.getElementById('res-time').textContent = deliveryCalc.time + ' мин';
+            document.getElementById('res-price').textContent = deliveryCalc.price + ' ' + deliveryCalc.currency;
+            document.getElementById('delivery-result').classList.add('show');
+            document.getElementById('order-form').style.display = 'block';
+            
+            btn.textContent = 'Пересчитать';
+            btn.disabled = false;
+        }
+
+        // Submit Order to Jura API
+        async function submitOrder() {
+            const name = document.getElementById('client-name').value;
+            const phone = document.getElementById('client-phone').value;
+            const comment = document.getElementById('order-comment').value;
+            
+            if (!name || !phone) {
+                showToast('Заполните имя и телефон');
+                return;
+            }
+            
+            if (!juraToken || Date.now() > parseInt(juraTokenExpiry)) {
+                showToast('Авторизуйтесь в Jura API');
+                return;
+            }
+            
+            const orderData = {
+                tariff_id: parseInt(document.getElementById('tariff-id').value),
+                phone: phone.replace(/\D/g, ''),
+                date_time: new Date(Date.now() + 3600000).toISOString().slice(0, 16).replace('T', ' '),
+                from_address: {
+                    lat: fromCoords[0],
+                    lng: fromCoords[1],
+                    title: 'Магазин',
+                    address: document.getElementById('from-address').value
+                },
+                to_address: [{
+                    lat: toCoords[0],
+                    lng: toCoords[1],
+                    title: name,
+                    address: document.getElementById('to-address').value,
+                    body: comment
+                }]
+            };
+            
+            try {
+                // Real Jura API order creation
+                const res = await fetch(`${JURA_API_BASE}/orders`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${juraToken}`
+                    },
+                    body: JSON.stringify(orderData)
+                });
+                
+                const data = await res.json();
+                
+                if (data.order_id) {
+                    const total = cart.reduce((s, i) => s + (i.price * i.qty), 0) + deliveryCalc.price;
+                    alert(`Заказ создан!\nНомер: ${data.order_id}\nСумма: ${total} TJS\n\nМы перезвоним для подтверждения.`);
+                    
+                    cart = [];
+                    save();
+                    updateCart();
+                    closeDelivery();
+                }
+            } catch (err) {
+                // Demo mode
+                console.log('Demo order', orderData);
+                const total = cart.reduce((s, i) => s + (i.price * i.qty), 0) + deliveryCalc.price;
+                alert(`Демо заказ создан!\nНомер: ${Date.now().toString(36).toUpperCase()}\nСумма: ${total} TJS`);
+                
+                cart = [];
+                save();
+                updateCart();
+                closeDelivery();
+            }
+        }
+
+        // Admin
+        function openAdmin() {
+            document.getElementById('modalOverlay').classList.add('show');
+            document.getElementById('admin-modal').classList.add('show');
+            
+            // Reset login state
+            document.getElementById('admin-login').style.display = 'block';
+            document.getElementById('admin-content').classList.remove('show');
+            document.getElementById('admin-password').value = '';
+            
+            updateJuraStatus();
+        }
+
+        function closeAdmin() {
+            document.getElementById('admin-modal').classList.remove('show');
+            document.getElementById('modalOverlay').classList.remove('show');
+        }
+
+        function checkPassword() {
+            const input = document.getElementById('admin-password').value;
+            if (input === ADMIN_PASSWORD) {
+                document.getElementById('admin-login').style.display = 'none';
+                document.getElementById('admin-content').classList.add('show');
+                renderAdmin();
+            } else {
+                showToast('Неверный пароль');
+            }
+        }
+
+        function renderAdmin() {
+            document.getElementById('yandex-key').value = yandexKey;
+            
+            document.getElementById('admin-products').innerHTML = flowers.map(f => `
+                <div class="admin-product-item">
+                    <div class="admin-product-info">
+                        <div class="admin-product-name">${f.name}</div>
+                        <div class="admin-product-price">${f.price} TJS</div>
+                    </div>
+                    <button class="btn btn-danger" onclick="deleteProduct(${f.id})">Удалить</button>
+                </div>
+            `).join('');
+        }
+
+        function saveYandexKey() {
+            yandexKey = document.getElementById('yandex-key').value;
+            save();
+            showToast('API Key сохранён');
+        }
+
+        function addProduct() {
+            const name = document.getElementById('new-name').value;
+            const price = parseInt(document.getElementById('new-price').value);
+            const image = document.getElementById('new-image').value;
+            
+            if (!name || !price) {
+                showToast('Заполните название и цену');
+                return;
+            }
+            
+            flowers.push({
+                id: Date.now(),
+                name,
+                price,
+                image: image || 'https://via.placeholder.com/300?text=No+Image',
+                desc: ''
+            });
+            
+            save();
+            renderFlowers();
+            renderAdmin();
+            
+            document.getElementById('new-name').value = '';
+            document.getElementById('new-price').value = '';
+            document.getElementById('new-image').value = '';
+            
+            showToast('Товар добавлен');
+        }
+
+        function deleteProduct(id) {
+            if (!confirm('Удалить?')) return;
+            flowers = flowers.filter(f => f.id !== id);
+            cart = cart.filter(i => i.id !== id);
+            save();
+            renderFlowers();
+            renderAdmin();
+            updateCart();
+        }
+
+        function exportData() {
+            const data = { flowers, yandexKey, date: new Date().toISOString() };
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `backup-${Date.now()}.json`;
+            a.click();
+        }
+
+        function importData(input) {
+            const file = input.files[0];
+            if (!file) return;
+            
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    if (data.flowers) {
+                        flowers = data.flowers;
+                        if (data.yandexKey) yandexKey = data.yandexKey;
+                        save();
+                        renderFlowers();
+                        renderAdmin();
+                        showToast('Импорт успешен');
+                    }
+                } catch (err) {
+                    showToast('Ошибка импорта');
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function clearData() {
+            if (!confirm('Очистить всё?')) return;
+            localStorage.clear();
+            location.reload();
+        }
+
+        function scrollToCatalog() {
+            document.getElementById('catalog').scrollIntoView({ behavior: 'smooth' });
+        }
+    </script>
+</body>
+</html>
